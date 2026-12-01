@@ -84,15 +84,19 @@ public final class SidedInliner {
         }
         boolean clientJar = mode == RemovalMode.SERVER;
         Set<LabelNode> targets = branchTargets(method);
+        boolean rewrote = false;
         AbstractInsnNode insn = method.instructions.getFirst();
         while (insn != null) {
             AbstractInsnNode next = insn.getNext();
             if (insn instanceof MethodInsnNode call && Descriptors.SIDED_OWNER.equals(call.owner)) {
                 next = rewriteCall(owner, method, call, precedingIndy(insn, targets), clientJar, synthToRemove);
+                rewrote = true;
             }
             insn = next;
         }
-        return foldConstantBranches(method);
+        // Only a method whose Sided calls became constants has branches of ours to fold; others (Kotlin
+        // writes constant branches of its own) are left exactly as the compiler made them.
+        return rewrote && foldConstantBranches(method);
     }
 
     private static AbstractInsnNode rewriteCall(
